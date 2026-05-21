@@ -1,0 +1,6 @@
+{
+  "name": "UMKM.AI",
+  "description": "Platform pembuatan website bisnis profesional untuk UMKM Indonesia menggunakan AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

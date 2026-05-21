@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile data",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "A website project for an MSME",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "status": { "enum": ["draft", "generated", "published"] },
+        "businessInput": { "type": "object" },
+        "aiAnalysis": { "type": "object" },
+        "websiteData": { "type": "object" },
+        "publishedUrl": { "type": "string" },
+        "templateId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "status", "createdAt", "updatedAt"]
+    },
+    "Version": {
+      "title": "Version",
+      "description": "Snapshot of website data",
+      "type": "object",
+      "properties": {
+        "websiteData": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["websiteData", "createdAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A single product in MSME collection",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "price": { "type": "string" },
+        "description": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["name", "order"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Stores user profiles"
+    },
+    "/projects/{projectId}": {
+      "schema": "Project",
+      "description": "Stores MSME website projects"
+    },
+    "projects/{projectId}/products/{productId}": {
+      "schema": "Product",
+      "description": "Subcollection stores specific products under the project"
+    },
+    "/projects/{projectId}/versions/{versionId}": {
+      "schema": "Version",
+      "description": "Stores history of generated website content"
+    }
+  }
+}

@@ -1,0 +1,88 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Catch-all default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 2. User Profiles
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['email', 'name', 'createdAt']) &&
+               data.email is string && data.name is string &&
+               data.createdAt == request.time;
+      }
+      
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) &&
+                    incoming().updatedAt == request.time;
+    }
+
+    // 3. Projects
+    match /projects/{projectId} {
+      function isValidProject(data) {
+        return data.keys().hasAll(['userId', 'status', 'createdAt', 'updatedAt']) &&
+               data.userId == request.auth.uid &&
+               data.status in ['draft', 'generated', 'published'] &&
+               data.createdAt is number && // Note: using millisecond timestamps for some fields in my code, or request.time
+               data.updatedAt is number;
+      }
+
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.status == 'published');
+      
+      allow create: if isSignedIn() && isValidProject(incoming());
+      
+      allow update: if isSignedIn() && 
+                    existing().userId == request.auth.uid && (
+                      // Action: Update Input/Draft
+                      (incoming().diff(existing()).affectedKeys().hasAny(['businessInput', 'updatedAt'])) ||
+                      // Action: AICall Result
+                      (incoming().diff(existing()).affectedKeys().hasAny(['aiAnalysis', 'websiteData', 'templateId', 'status', 'updatedAt']))
+                    );
+                    
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+
+      // 4. Products Subcollection
+      match /products/{productId} {
+        function isProjectOwner(pId) {
+          return isSignedIn() && get(/databases/$(database)/documents/projects/$(pId)).data.userId == request.auth.uid;
+        }
+        function isProjectOwnerOrPublic(pId) {
+          return isSignedIn() && (
+            get(/databases/$(database)/documents/projects/$(pId)).data.userId == request.auth.uid ||
+            get(/databases/$(database)/documents/projects/$(pId)).data.status == 'published'
+          );
+        }
+
+        allow read, list: if isProjectOwnerOrPublic(projectId);
+        allow create, update, delete: if isProjectOwner(projectId);
+      }
+    }
+  }
+}
